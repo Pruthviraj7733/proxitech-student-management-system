@@ -5,7 +5,7 @@ import os
 url=os.getenv('URL','http://127.0.0.1:'+os.getenv('HTTP_PORT','80'))
 email='trainee'+str(int(time.time()))+'@example.com'
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
  t=b.new_page()
  t.set_default_timeout(12000)
  def click(s):t.get_by_text(s,exact=True).first.click()

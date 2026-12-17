@@ -20,7 +20,7 @@ async function call(user, path, body, status = 200) {
   assert.equal(
     res.status,
     status,
-    user + " " + path + " " + res.status + " " + s.slice(0, 100),
+    user + " " + path + " " + res.status,
   );
   return s && JSON.parse(s);
 }

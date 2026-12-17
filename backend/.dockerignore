@@ -1,3 +1,12 @@
 bin
 obj
 uploads
+
+.env
+.env.*
+*.dump
+*.tgz
+*.pem
+*.key
+*.sql
+__pycache__/

@@ -5,3 +5,13 @@ dist
 .env
 uploads
 keys
+
+.env.*
+*.dump
+*.tgz
+*.pem
+*.key
+*.sql
+__pycache__/
+!.env.example
+.venv/

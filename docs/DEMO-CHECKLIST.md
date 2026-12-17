@@ -12,3 +12,13 @@
 - [ ] Create a certificate for the student as admin and print it from the student's portal.
 - [ ] As admin compare Reports, Transactions, Refunds and Reconciliation. Review Audit log.
 - [ ] Sign out of each browser. Keep real identity documents and payment details out of the demo.
+
+## Additional release checks
+
+- [ ] Review the published syllabus and verify Download PDF and Print. Confirm draft modules are hidden.
+- [ ] Create a separate applicant via Sign up. Save a partial profile, add a fictional image, complete required fields and confirm 100%. Convert that original enquiry and verify the chosen password survives admission.
+- [ ] Change a disposable account password. Confirm another session is rejected. Verify the account cannot create an administrator.
+- [ ] Review learning materials, assessments, daily attendance corrections, printable certificates and student support requests.
+- [ ] Check a verified offline payment, failed payment, refund and expense against report totals. Never enter bank secrets.
+- [ ] Exercise staff provisioning, HR attendance, leave, operations tasks, timetable, notifications, report totals, read-only permissions and settings notes.
+- [ ] Check document ownership and download after restart. Record any missing workflows separately from passed checks.

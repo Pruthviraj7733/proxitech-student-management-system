@@ -22,9 +22,9 @@ This delivery covers selected demo workflows from SRS v1.0. A tested workflow me
 | Learning | Implemented and tested | Assignment creation, text submission, evaluation and student feedback. Evaluation shares the answer notes field. |
 | Placements | Implemented and tested | Company, linked job, interview, placement status and student visibility. No automated matching. |
 | Documents | Partially implemented | Private volume, PDF size and header checks, upload and cross-account denial tested. No antivirus or document approval process. |
-| Timetable, syllabus, materials, assessments, expenses, support, certificates | Implemented but not tested end to end | Shared record forms and lists, date and note fields, printable details. No automatic course completion or certificate signing. |
+| Timetable, materials, assessments, expenses, support, certificates | Implemented but not tested end to end | Shared record forms and lists, date and note fields, printable details. No automatic course completion or certificate signing. |
 | Staff, HR and operations | Partially implemented | Dashboard and navigation tested. Staff, trainer, leave, attendance and task registers use basic forms. Use Users & roles to provision a staff login. The staff register alone does not create one. |
-| Reports and administration | Partially implemented | Metrics, charts, totals, audit entries, user and permission views. Settings store notes only. Admin and super admin share privileges. Student and ledger removal restricted. |
+| Reports and administration | Partially implemented | Metrics, charts, totals, audit entries, user and permission views. Settings store notes only. Only Super Admin can provision Admin accounts. Student and ledger removal restricted. |
 | Schema and migration | Partially implemented | EF migration, account and typed-by-kind record tables with self references, unique indexes, numeric amounts and transaction locks. Simplified shared table in place of per-module entities. No multi-tenant isolation. |
 | Deployment | Partially implemented | Compose config validated. Six healthy services locally with host-compiled runtime images. The full multi-stage Docker build exceeded local storage. EC2, TLS and normal clean Docker build remain unverified. |
 | Production extensions | Deferred | MFA, identity lifecycle, editable permissions, payroll, detailed HR workflows, S3, messaging adapters, real Razorpay, export packs, complete security audit and recovery drills. |
@@ -37,3 +37,13 @@ This delivery covers selected demo workflows from SRS v1.0. A tested workflow me
 - The verification environment used locally published .NET and Vite outputs copied into the runtime Docker stages with image-name overrides. The final source includes a minor seed loop correction for 16 initial students. The already seeded test volume retained its original fixtures.
 - The application remains a demo. Next validate a clean Compose build on a larger host, replace the logo with the original asset, split the record schema by domain, and harden identity and financial controls before a production pilot.
 - A separate Chromium journey submitted a new enquiry, admitted the applicant, logged in with the generated account, simulated a successful payment and opened the receipt.
+
+## Main branch deployment documentation review
+
+Reviewed the source merged at cb99476. Re-ran npm ci, TypeScript and all three Vite builds, .NET 8 build using restored dependencies, Compose config validation, Nginx configuration check, both Node suites and both Chromium suites on isolated local demo data. All passed. The browser tests used the existing six local runtime containers on port 8080. No clean EC2 deployment was run.
+
+The gateway probe confirmed three pages, JavaScript assets, nested SPA paths, database health, catalogue, syllabus, OpenAPI and anonymous rejection. Local PostgreSQL 16 TCP authentication, read-only PG_VERSION detection, four expected EF migrations, custom-format dump and isolated restore were checked. While the admission test was still writing, counts changed. After tests finished, the repeated restore matched 36 accounts, 463 records and four migrations. This illustrates why the runbook stops writers for coordinated backups. The lightweight archive helper produced a readable document tarball. Full file restoration and recovery cutover were not tested.
+
+The constrained local Docker storage could not accommodate another PostgreSQL helper container. The runbook now uses the smaller Nginx Alpine image for read-only filesystem checks and document archives. The full uncached Docker build, EC2 credentials, actual EC2 volumes, security group, DNS, TLS, live traffic and KIND coexistence remain unverified. Do not infer readiness from configuration checks alone.
+
+Both project configurations passed the 9091 validator with private test values. The validator rejected an 8080 mapping. The new interactive login probe passed against the local 8080 gateway with Admin, Student and Trainer. Documentation links and Bash examples were checked. The automated application suites passed again after updating test diagnostics and Chromium path handling.

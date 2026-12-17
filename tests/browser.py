@@ -3,7 +3,7 @@ pwd=next(l.split('=')[1].strip() for l in open('.env') if l.startswith('DEMO_PAS
 import os
 url=os.getenv('URL','http://127.0.0.1:'+os.getenv('HTTP_PORT','80'))
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+ b=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox','--disable-dev-shm-usage'])
  for u in ['public','admin','student','trainer','accountant','counsellor','hr','placement','operations','superadmin']:
   t=b.new_page(viewport={'width':1366,'height':875})
   t.on('pageerror',lambda e:print('ERROR',e))

@@ -7,3 +7,12 @@ uploads
 keys
 .git
 docs
+
+.env.*
+*.dump
+*.tgz
+*.pem
+*.key
+*.sql
+__pycache__/
+.venv/

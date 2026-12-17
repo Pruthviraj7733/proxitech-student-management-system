@@ -1,133 +1,163 @@
 # Proxitech Student Management System
 
-A single-institute demonstration with a public training catalogue, an admin portal and a shared role-based portal. The three Vite builds share React components, TypeScript, Tailwind, Inter, Lucide and Recharts. Each frontend runs in its own Nginx container. ASP.NET Core 8 serves a same-origin API with password hashing, cookie sessions and server-side access checks.
+A private training-institute demonstration covering enquiry, admission, course allocation, attendance, learning, fee collection and placement. Students have individual records. Staff share an operational database with role-specific access. The aim is to replace disconnected spreadsheets and keep admissions, teaching and finance consistent.
+
+**Existing Ubuntu EC2 host on port 9091** — follow the [ordered deployment runbook](docs/DEPLOYMENT.md). It starts with an existing checkout, zero running application containers and two retained volumes. The default recommendation is option A. Option B creates a separate empty installation without deleting the original data.
+
+[Illustrated 32-page manual](docs/Proxitech-Portal-Manual.pdf) · [Client walkthrough](docs/DEMO-CHECKLIST.md) · [Verification history and limitations](docs/SRS-IMPLEMENTATION-STATUS.md)
+
+## Architecture and application flow
 
 ```text
-Browser → Nginx gateway (only published port)
-          ├─ /             → website
-          ├─ /admin/       → admin
-          ├─ /portal/      → student and staff
-          └─ /api/, /health → ASP.NET Core → EF Core / Npgsql → PostgreSQL 16
-                                         └─ private PDF volume
+Browser → host 9091 → proxitech-nginx:80
+                     ├─ /             → proxitech-website:80
+                     ├─ /admin/       → proxitech-admin:80
+                     ├─ /portal/      → proxitech-portal:80
+                     └─ /api/, /health → proxitech-api:8080
+                                         ├─ proxitech-db:5432 → database
+                                         └─ /app/uploads → documents
 ```
 
-[Download the 32-page illustrated portal manual](docs/Proxitech-Portal-Manual.pdf) · [Walkthrough](docs/DEMO-CHECKLIST.md)
+The gateway returns static application files first. React then requests JSON over the same origin. The API validates the session, role and resource ownership before reading or writing PostgreSQL through EF Core. It returns scoped JSON or an authorized file through the gateway. See [request flow and financial rules](docs/ARCHITECTURE.md).
 
-## Upgrade an existing EC2 checkout on port 9091
+| Component | Stack and dependencies |
+|---|---|
+| Public, administrator and user interfaces | React and React DOM 19.3.1, TypeScript 5.9.3, Vite 8.4.4, Node 22 Alpine builder |
+| UI and exports | Tailwind CSS 3.4.19, PostCSS 8.5.35, Autoprefixer 10.7.1, Inter 5.3.2, Lucide React 1.94.0, Recharts 3.11.3, jsPDF 4.2.1 |
+| API | C# and ASP.NET Core .NET 8 SDK/runtime, built-in password hashing and cookie sessions, EF Core 8 via Npgsql.EntityFrameworkCore.PostgreSQL 8.0.11, Swashbuckle 6.9.0 |
+| Storage and routing | PostgreSQL 16 Alpine, Nginx 1.27 Alpine, Docker Engine, Compose v2+ and BuildKit, Linux bridge and named volumes |
+| Development and checks | npm lockfile, Prettier 3.10.3, Node 22.12+ or 24, Python 3, Playwright and Chromium |
 
-Run the commands below from the existing Compose directory with its original .env and project name. They assume the demo/student-management branch, with no uncommitted changes. Keep the same database volume and credentials. Do not recreate .env or run down -v. Check free disk space before the build. The custom-format database backup includes password hashes and personal details. Store it privately outside the repository. Back up the document volume separately if you need a complete restore point.
+Container tags select version lines and can move. Review supported security patches and pin audited digests before production. The source of dependency versions is package-lock.json and backend/Api.csproj.
+
+## Repository map
+
+| Location | Responsibility |
+|---|---|
+| [frontend](frontend/README.md), index.html, package.json, package-lock.json, tsconfig.json, postcss.config.js | Public pages, admin and role portals, profiles, charts, syllabus PDF, TypeScript and CSS build |
+| [backend](backend/README.md) | Program.cs HTTP API, Access.cs policies, Model.cs schema and seed, Accounts.cs, Profiles.cs and Curriculum.cs |
+| docker-compose.yml, .env.example, [ops](ops/README.md) | Six services, environment template, project selection, initial deployment, backup and verification |
+| [nginx](nginx/README.md) | gateway.conf for routing and limits, site.conf for SPA refresh |
+| [tests](tests/README.md) | API integration and browser journeys |
+| [docs](docs/DEPLOYMENT.md), [AGENTS.md](AGENTS.md) | Runbooks, manual, coverage and documentation maintenance |
+
+## Login directory
+
+Use these addresses on the host or through the tunnel below. The example emails are seeded login identifiers. They do not provide mailboxes.
+
+| Experience | Account or URL | Responsibilities |
+|---|---|---|
+| Website | http://localhost:9091/ | Catalogue, syllabus download and print, enquiries and signup |
+| Admin and Super Admin | admin@proxitech.demo, superadmin@proxitech.demo | Admissions, students, courses, batches, staff provisioning, finance, analytics, permissions and audit |
+| Student | student@proxitech.demo | Profile, schedule, attendance, materials, assignments, assessments, fees, receipts, support and placements |
+| Trainer | trainer@proxitech.demo | Assigned batches, attendance, coursework and evaluation |
+| HR | hr@proxitech.demo | Staff register, staff attendance and leave |
+| Accountant | accountant@proxitech.demo | Installments, offline collection, refunds, expenses and reconciliation |
+| Counsellor | counsellor@proxitech.demo | Enquiries, follow-ups and conversion |
+| Placement | placement@proxitech.demo | Companies, openings, interviews and offers |
+| Operations | operations@proxitech.demo | Batch coordination, timetable, tasks, notices and support |
+
+Use http://localhost:9091/admin/ for administrators and http://localhost:9091/portal/ for students and staff. Seed accounts use the DEMO_PASSWORD from first initialization until individually changed. A new signup at /portal/#signup creates a pending applicant. Admission preserves the chosen credentials. Direct admissions without signup use the current configured initial password. Administrators create staff logins under Users & roles. Every user can change their password and complete a department profile with a photo. Password changes revoke other sessions. Use separate browser profiles when testing roles.
+
+## Host preparation and environment
+
+Suggested Ubuntu 24.04 LTS baseline is 2 vCPUs, 4 GiB RAM and 30+ GB storage, with more space for backups and builds. Check actual Docker storage and memory before proceeding. Restrict inbound TCP 22 to trusted administrator IPs. Keep 5432, 8080 and 9091 closed to the public. For client access use a valid HTTPS certificate on a restricted 443 listener. Permit 9091 only from its trusted proxy or load balancer. No paid infrastructure is created by these scripts.
+
+For a **new checkout only**, use [installation and software prerequisites](docs/INSTALLATION.md). Do not run this block in an existing repository or replace a working Docker installation.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git docker.io docker-compose-v2 docker-buildx python3 curl ca-certificates iproute2 tar
+sudo systemctl enable --now docker
+git clone --branch main https://github.com/Pruthviraj7733/proxitech-student-management-system.git
+cd proxitech-student-management-system
+python3 ops/new-env.py .env
+```
+
+| Host variable | Requirement |
+|---|---|
+| POSTGRES_PASSWORD | Original database password for reuse. New random hex value only for an empty cluster. |
+| DEMO_PASSWORD | At least 12 characters. Changing the file does not reset previously stored hashes. |
+| DEMO_MODE | Set to true for seed, interactive login, public registration and Swagger. |
+| HTTP_PORT | Set to 9091. The supplied example uses 9091. Compose itself falls back to 80. |
+
+The API receives DB from Compose. POSTGRES_DB is sms. No JWT secret is used. The environment generator creates independent credentials without printing them. Protect .env and .env.fresh with permissions 600. See [configuration details](docs/INSTALLATION.md#environment-contract).
+
+## Existing EC2 deployment from zero containers
+
+Follow [the full procedure](docs/DEPLOYMENT.md) including the remote URL, branch, clean tree, capacity and port checks. Use the existing directory. Stop on errors. The short form below assumes the verified origin and clean main branch.
 
 ```bash
 cd /opt/proxitech-student-management-system
 git status -sb
-df -h /
-(
-  set -e
-  umask 077
-  backup="$HOME/proxitech-$(date +%Y%m%d-%H%M%S).dump"
-  sudo docker compose exec -T proxitech-db pg_dump -U postgres -Fc sms > "$backup"
-  test -s "$backup"
-  git pull --ff-only origin demo/student-management
-  sudo docker compose config -q
-  sudo docker compose --parallel 1 build
-  sudo docker compose up -d --wait
-  sudo docker compose up -d --force-recreate --wait proxitech-nginx
-  sudo docker compose ps
-  curl -fsS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:9091/health
-)
+git fetch origin
+git pull --ff-only origin main
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" && git log -1 --oneline
 ```
 
-Open an SSH tunnel from your laptop with `ssh -i /path/to/key.pem -N -L 9091:127.0.0.1:9091 ubuntu@EC2_PUBLIC_IP`. Keep public access to port 9091 closed. Use http://localhost:9091/ through the tunnel. Existing passwords remain unchanged. Sign in again after the update.
-
-## Accounts, applications and course guides
-
-- Public signup at /portal/#signup accepts six fields and creates a pending applicant with a linked enquiry. An Admin or Counsellor opens Enquiries and selects Admit against the original signup. The account keeps its username, password and profile. New student access begins at the next sign-in.
-- The account menu offers Change password. The server checks the current password and invalidates earlier sessions on success. There is no email-based password recovery or email verification. Staff accounts are provisioned under Users & roles by administrators. Only Super Admin can create another Admin.
-- Complete profile saves partial details. The server counts required profile fields and a square photo, excluding optional fields. It rounds down until every required entry is present. A photo is resized in the browser and stored as a JPEG in PostgreSQL. The profile is self-reported. It does not change the student's official name, employee permissions, admission status or batch. Admin and Super Admin can inspect saved text fields under Users & roles. Use synthetic data only.
-- View syllabus opens course-specific learning outcomes, prerequisites, labs and a capstone. Download PDF and Print use the published course content. The API installs seven modules for each of the five original course names once. Edited or renamed custom courses need their own linked modules. Use Course syllabus, select the course, number each title, add detailed notes and choose Published. Draft modules stay off the public catalogue. Review published material before use as an official programme.
-- Public endpoints include GET /api/syllabus and POST /api/signup. Authenticated changes use POST /api/password, /api/profile and /api/staff. The profile request replaces the complete saved field set and photo.
-
-
-## Run locally
-
-Use Docker with Compose v2 and BuildKit, Git, Bash and OpenSSL. Allow ample space for .NET and Node build layers. On a fresh checkout run the following once.
+Choose **one** deployment mode. A preserves both original volumes, checks PostgreSQL 16, starts the database alone, tests authentication and backs up before migration.
 
 ```bash
-git clone --branch demo/student-management https://github.com/Pruthviraj7733/proxitech-student-management-system.git
-cd proxitech-student-management-system
-umask 077
-printf 'POSTGRES_PASSWORD=%s\nDEMO_PASSWORD=%s\nDEMO_MODE=true\nHTTP_PORT=8080\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 12)" > .env
-docker compose config -q
-docker compose up -d --build
-docker compose ps
-curl -f http://localhost:8080/health
-grep '^DEMO_PASSWORD=' .env
+bash ops/deploy.sh reuse check && bash ops/deploy.sh reuse
 ```
 
-Keep .env private. POSTGRES_PASSWORD initializes the database. Use hex values to avoid connection-string delimiters. DEMO_PASSWORD must have at least 12 characters. DEMO_MODE=true enables seeding, login and Swagger. Turning it off does not provision production authentication. HTTP_PORT defaults to 80. The setup example uses 8080. Reuse the same environment on restart. Changing the file does not rotate existing database passwords or account hashes.
-
-## Login and demonstration
-
-- Public site at http://localhost:8080/ with syllabus, course fees and enquiry capture.
-- Admin at http://localhost:8080/admin/ for admin@proxitech.demo or superadmin@proxitech.demo.
-- Role portal at http://localhost:8080/portal/ for student@proxitech.demo, trainer@proxitech.demo, accountant@proxitech.demo, counsellor@proxitech.demo, placement@proxitech.demo, hr@proxitech.demo and operations@proxitech.demo.
-- Seed accounts use the DEMO_PASSWORD from initial seeding until individually changed. Direct admissions without signup use the password configured when admitted. Self-registered accounts retain their chosen passwords. Staff login on the website redirects non-admin roles to the role portal.
-- Use separate browser profiles to demonstrate simultaneous roles. Refresh after edits by another role. Use only synthetic records.
-
-Follow [the walkthrough](docs/DEMO-CHECKLIST.md) from enquiry through admission, training, collections and placements. See [status and verification](docs/SRS-IMPLEMENTATION-STATUS.md) before presenting.
-
-## Ubuntu EC2
-
-Use a fresh Ubuntu 24.04 LTS instance, for example 2 vCPUs, 4 GB RAM and 30 GB disk. Restrict inbound SSH to your own IP. Keep ports 8080 and 5432 closed to public access during setup. On the instance run these commands with a GitHub login that can read the repository.
+B creates new private settings, a separate Compose project and two new volumes. No existing volume is deleted. Do not run B if A is already using 9091.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y docker.io docker-compose-v2 git openssl curl
-sudo systemctl enable --now docker
-git clone --branch demo/student-management https://github.com/Pruthviraj7733/proxitech-student-management-system.git
-cd proxitech-student-management-system
-umask 077
-printf 'POSTGRES_PASSWORD=%s\nDEMO_PASSWORD=%s\nDEMO_MODE=true\nHTTP_PORT=8080\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 12)" > .env
-sudo docker compose config -q
-sudo docker compose up -d --build
-sudo docker compose ps
-curl -fsS http://127.0.0.1:8080/health
-grep '^DEMO_PASSWORD=' .env
+python3 ops/new-env.py .env.fresh && bash ops/deploy.sh fresh check && bash ops/deploy.sh fresh
 ```
 
-For a private walkthrough, forward the gateway from your computer with `ssh -i /path/to/key.pem -N -L 8080:127.0.0.1:8080 ubuntu@EC2_PUBLIC_IP` and use the local URLs above. For direct remote access place an HTTPS listener with a valid certificate in front of the gateway, restrict 443 to trusted client IPs and allow 8080 only from the load balancer security group. Preserve paths and forward /api and /health. Avoid sending credentials over public HTTP. No AWS resources were provisioned.
+The helper runs config validation, pulls PostgreSQL and Nginx, builds with --parallel 1 build --pull --no-cache, starts PostgreSQL and then uses up -d --no-build --wait. Compose creates the network and volumes. EF applies four migrations before requests are served. Empty demo databases receive accounts, courses, batches, payments, attendance and linked records. Curriculum installation uses a one-time marker. Never use down -v for an upgrade.
 
-## Source and API
-
-- frontend/main.tsx handles public content and login. frontend/Portal.tsx implements navigation, dashboards, tables and actions. Vite BASE_URL selects each experience.
-- backend/Program.cs implements the API. Access.cs defines role menus, writes, visibility and balances. Model.cs contains the EF model, initial migration and fixtures.
-- nginx/ contains the gateway and SPA fallback. docker-compose.yml defines six services, their dependencies, health checks and named volumes.
-- Swagger UI is at /api/swagger/index.html and OpenAPI JSON at /api/swagger/v1/swagger.json. GET /api/catalog and POST /api/enquire are public. POST /api/login takes email and password. Send the returned session cookie on GET /api/data and POST /api/save, /api/remove/{id}, /api/logout. Send JSON for writes. POST /api/file/{id} accepts a PDF body with X-Upload set, GET downloads the authorized file.
-- Records use a kind, display name, status, date, notes and optional student, batch and related record IDs. A new payment or refund needs a unique token UUID. Confirmed payment IDs identify printable receipts. Outstanding equals course fee less approved discount less confirmed payments plus refunds. Installments describe the schedule. Payment posting uses the aggregate account balance. Cancellation, waivers and credit adjustments are deferred.
-
-## Verification and operations
+For a new local checkout with empty storage, use these Docker commands instead of the EC2 reuse helper. The optional host developer build is included first.
 
 ```bash
 npm ci
 npm run build
-dotnet build backend
-docker compose ps
-docker compose logs --tail=80 proxitech-api proxitech-nginx
-docker compose exec proxitech-db pg_isready -U postgres -d sms
-docker compose restart
+dotnet restore backend/Api.csproj
+dotnet build backend --no-restore
+sudo docker compose config -q
+sudo docker compose pull proxitech-db proxitech-nginx
+sudo docker compose --parallel 1 build --pull --no-cache
+sudo docker compose up -d --wait --wait-timeout 240
+python3 ops/routes.py
 ```
 
-The optional local builds require Node 22.12+ or 24 and .NET 8 SDK. The following tests create records. Use a disposable demo database only. The browser test needs Python Playwright and Chromium at /usr/bin/chromium.
+## Verification and demonstration
+
+On the EC2 host choose reuse or fresh consistently. PostgreSQL uses pg_isready. The API probes /health. Nginx and the static sites request their local home pages. The separate verifier checks each container, schema history, role and module counts, uploads, assets and anonymous denial.
 
 ```bash
-node --env-file=.env tests/smoke.mjs
-node --env-file=.env tests/accounts.mjs
-HTTP_PORT=8080 python3 tests/browser.py
-HTTP_PORT=8080 python3 tests/admission.py
+mode=reuse
+bash ops/verify.sh "$mode"
+python3 ops/auth-check.py
+df -h /
 ```
 
-PostgreSQL data and uploads persist in the database and documents volumes across restarts and normal docker compose down. Keep both volumes and .env together. Do not use down -v with data you need. Startup applies migrations and seeds an empty account table. Use one API replica. Recreating the API may invalidate sessions. Restart the gateway after separately replacing upstream containers if it returns 502. If startup fails, check the database health, disk space, available port and .env values. Inspect logs without sharing passwords.
+From a laptop use `ssh -i /path/to/key.pem -N -L 9091:127.0.0.1:9091 ubuntu@EC2_PUBLIC_IP`. Open the local URLs above. [Swagger UI](http://localhost:9091/api/swagger/index.html) and [OpenAPI](http://localhost:9091/api/swagger/v1/swagger.json) require demo mode. See [all endpoints](docs/API-DOCUMENTATION.md) for catalogue, syllabus, enquiry, signup, login, logout, password, profile, staff, data, save, remove and file operations.
 
-## Production boundary
+Use the [testing instructions](tests/README.md) and [client checklist](docs/DEMO-CHECKLIST.md). Walk through course enquiry, conversion, attendance, assignment, payment, receipt and placement. Run mutating automated tests on disposable data only.
 
-This is a private demo. The shared password allows impersonation of every role. Use dedicated identity provisioning, unique credentials, MFA for admins, account recovery, login throttling per user, HTTPS, secure cookies and durable encrypted key management before real use. Replace the single-institute record model with typed domain tables and resource policies, add pagination on the server, complete audit controls, tested backups and restore, malware scanning, encrypted document storage and retention rules. Use real gateway order creation, signed callbacks, replay protection and reconciliation before accepting money. External email, SMS and WhatsApp delivery are deferred. The demo sends only in-app notices. Replace the inline Logo component with the approved original artwork before release.
+## Operations, recovery and cleanup
+
+From the root, keep the selected mode. Run individual commands when appropriate. Do not execute the whole maintenance list during a live presentation.
+
+```bash
+mode=reuse
+stack() { bash ops/stack.sh "$mode" "$@"; }
+stack ps -a
+stack logs --tail=50 proxitech-api
+stack logs --tail=50 proxitech-nginx
+sudo docker system df
+```
+
+- Restart existing containers with `stack restart`. For planned shutdown use `stack stop`. Resume with `stack up -d --wait`. Recreate the gateway after changing upstream containers.
+- Before later updates stop writers with `stack stop proxitech-nginx proxitech-api`, keep PostgreSQL healthy and run `bash ops/backup.sh "$mode"`. Secure both archives and the matching revision. [Restore into a separate project](docs/DATABASE-BACKUP-RESTORE.md) and compare counts and files before switching. Follow [future update steps](docs/DEPLOYMENT.md#resume-and-future-updates).
+- On missing variables or failed authentication check the selected private file and the original database credentials. On 502 verify upstream service health. On port conflicts or disk pressure identify the resource owner before changing anything. See [troubleshooting](docs/TROUBLESHOOTING.md).
+- No cleanup is needed for a no-cache build. Inspect `stack images`, `sudo docker system df -v` and `sudo docker buildx ls`. Only after approval remove an individually verified unused Proxitech image with docker image rm and its exact ID. Docker build cache is shared. Leave it alone on KIND hosts. For an exclusively owned disposable builder, review docker buildx du --builder NAME and use docker buildx prune --builder NAME interactively only after approval. Never prune globally or remove persistent volumes as routine maintenance.
+
+## Release boundary and references
+
+The [coverage report](docs/SRS-IMPLEMENTATION-STATUS.md) separates verified workflows, simulations and remaining work. Payments are simulated, messaging is in-app, staff registers and financial reconciliation are simplified, and user profiles are self-reported. Use synthetic data. Before real deployment replace shared passwords, implement MFA, verified identities and recovery, secure cookies, encrypted durable keys, least-privilege database access, tested off-host backups, document scanning, retention controls, signed payment callbacks and audit monitoring. Verify the curriculum and original branding with the institute. Validate the clean build and HTTPS on the intended infrastructure.
+
+Official references include [Compose](https://docs.docker.com/compose/), [Ubuntu Docker installation](https://docs.docker.com/engine/install/ubuntu/), [PostgreSQL 16 backups](https://www.postgresql.org/docs/16/backup.html), [EF migrations](https://learn.microsoft.com/ef/core/managing-schemas/migrations/), [Nginx proxying](https://nginx.org/en/docs/http/ngx_http_proxy_module.html), [Vite](https://vite.dev/guide/), [Node.js](https://nodejs.org/en/download), [.NET](https://dotnet.microsoft.com/download/dotnet/8.0) and [EC2 security groups](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security-groups.html).
