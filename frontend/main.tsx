@@ -1,3 +1,5 @@
+import { Registration, Pending } from "./Accounts";
+import { Syllabus } from "./Syllabus";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter";
@@ -126,6 +128,7 @@ function Public() {
               {x}
             </a>
           ))}
+          <a href="/portal/#signup">Sign up</a>
           <a href="/portal/">Student login</a>
           <a className="btn" href="/admin/">
             Staff login <LogIn size={17} />
@@ -201,8 +204,7 @@ function Public() {
           <h2>{course?.name || "Explore our courses"}</h2>
           {course ? (
             <>
-              <h3>Course syllabus</h3>
-              <p>{course.notes}</p>
+              <Syllabus course={course} />
               <a href={"#Enquiry/" + id} className="btn">
                 Enquire now · {rupees(course.amount)}
               </a>
@@ -292,13 +294,23 @@ function Public() {
       {msg && !msg.startsWith("Enquiry") && <div role="alert">{msg}</div>}
       <footer>
         <Logo />
-        Sample training catalogue · Demo institute website
+        <small>
+          © {new Date().getFullYear()} Proxitech IT Solutions. All rights
+          reserved.
+        </small>
+        <a href="#Contact">Contact us</a>
         <a href="/portal/">Student & staff portal →</a>
       </footer>
     </div>
   );
 }
 function Login() {
+  const [hash, setHash] = state(location.hash);
+  effect(() => {
+    const update = () => setHash(location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [data, set] = state(null),
     [error, say] = state(""),
     [loading, busy] = state(true);
@@ -312,6 +324,9 @@ function Login() {
   }, []);
   if (loading) return <div className="center">Loading workspace…</div>;
   const admin = base === "/admin/";
+  if (data?.role === "Applicant")
+    return <Pending data={data} refresh={refresh} />;
+  if (!admin && !data && hash.startsWith("#signup")) return <Registration />;
   if (data && (!admin || ["Admin", "SuperAdmin"].includes(data.role)))
     return <Portal data={data} refresh={refresh} />;
   return (
@@ -353,12 +368,13 @@ function Login() {
           <h2>Welcome back</h2>
           <p>Sign in to your {admin ? "admin" : "institute"} account.</p>
           <label>
-            Email address
+            Email or username
             <input
-              type="email"
+              autoComplete="username"
+              type="text"
               name="email"
               required
-              placeholder={(admin ? "admin" : "student") + "@proxitech.demo"}
+              placeholder="Enter email or username"
             />
           </label>
           <label>
@@ -374,6 +390,18 @@ function Login() {
           <button className="btn w-full">
             Sign in <ArrowRight />
           </button>
+          {!admin && (
+            <a
+              href="/portal/#signup"
+              onClick={(e) => {
+                e.preventDefault();
+                location.hash = "signup";
+                location.reload();
+              }}
+            >
+              New student? Sign up
+            </a>
+          )}
           <a href={admin ? "/portal/" : "/admin/"}>
             {admin ? "Student & staff" : "Admin"} login →
           </a>

@@ -65,6 +65,31 @@ public class Account
     {
         get; set;
     }
+    public string? Photo
+    {
+        get; set;
+    }
+    public string? Profile
+    {
+        get; set;
+    }
+    public string? EmployeeCode
+    {
+        get; set;
+    }
+    public string? Username
+    {
+        get; set;
+    }
+    public int? Application
+    {
+        get; set;
+    }
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public int Revision
+    {
+        get; set;
+    }
     public string Hash { get; set; } = "";
     public static Account Create(string email, string role, string password, int? student = null)
     {
@@ -93,7 +118,7 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
             Accounts.Add(Account.Create(role.ToLowerInvariant() + "@proxitech.demo", role, password));
         AddRow("Trainers", "Arjun Rao", email: "trainer@proxitech.demo");
         AddRow("Staff", "Neha Shah", notes: "Operations");
-        var company = AddRow("Companies", "Sample Labs");
+        var company = AddRow("Companies", "Meridian Cloudworks");
         var job = AddRow("Jobs", "Cloud associate", link: company.Id);
         string[] names = ["Aarav Mehta", "Diya Rao", "Ishaan Shah", "Ananya Nair", "Riya Sen", "Kabir Singh", "Mira Patel", "Arjun Roy", "Tara Das", "Dev Kumar", "Anika Joshi", "Neel Gupta", "Aditi Kale", "Rahul Jain", "Kiara Bose", "Om Reddy"];
         int i = 0;
@@ -104,7 +129,7 @@ public class Db(DbContextOptions<Db> options) : DbContext(options)
             AddRow("Timetable", title, batch: b.Id, notes: "Mon – Fri · 10:00 AM");
             AddRow("Assignments", "Module 1 exercise", batch: b.Id, notes: "Describe the first lab in your own words.");
             AddRow("Materials", "Getting started", batch: b.Id, notes: topics);
-            AddRow("Enquiries", "Lead " + names[i], status: "New", email: $"lead{i}@example.com", notes: title);
+            AddRow("Enquiries", names[i], status: "New", email: $"lead{i}@example.com", notes: title);
             for (int j = 0; j < (i < 4 ? 4 : 3); j++, i++)
             {
                 var email = (i == 0 ? "student" : "student" + i) + "@proxitech.demo";

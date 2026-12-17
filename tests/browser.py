@@ -17,7 +17,7 @@ with sync_playwright() as p:
    t.locator('form button').click()
    t.get_by_text('Enquiry received.',exact=False).wait_for()
   else:
-   t.fill('input[type=email]',u+'@proxitech.demo')
+   t.fill('input[name=email]',u+'@proxitech.demo')
    t.fill('input[type=password]',pwd)
    t.locator('form button').click()
    t.locator('.kpis').wait_for()

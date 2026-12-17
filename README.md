@@ -11,6 +11,43 @@ Browser → Nginx gateway (only published port)
                                          └─ private PDF volume
 ```
 
+[Download the 32-page illustrated portal manual](docs/Proxitech-Portal-Manual.pdf) · [Walkthrough](docs/DEMO-CHECKLIST.md)
+
+## Upgrade an existing EC2 checkout on port 9091
+
+Run the commands below from the existing Compose directory with its original .env and project name. They assume the demo/student-management branch, with no uncommitted changes. Keep the same database volume and credentials. Do not recreate .env or run down -v. Check free disk space before the build. The custom-format database backup includes password hashes and personal details. Store it privately outside the repository. Back up the document volume separately if you need a complete restore point.
+
+```bash
+cd /opt/proxitech-student-management-system
+git status -sb
+df -h /
+(
+  set -e
+  umask 077
+  backup="$HOME/proxitech-$(date +%Y%m%d-%H%M%S).dump"
+  sudo docker compose exec -T proxitech-db pg_dump -U postgres -Fc sms > "$backup"
+  test -s "$backup"
+  git pull --ff-only origin demo/student-management
+  sudo docker compose config -q
+  sudo docker compose --parallel 1 build
+  sudo docker compose up -d --wait
+  sudo docker compose up -d --force-recreate --wait proxitech-nginx
+  sudo docker compose ps
+  curl -fsS -o /dev/null -w '%{http_code}\\n' http://127.0.0.1:9091/health
+)
+```
+
+Open an SSH tunnel from your laptop with `ssh -i /path/to/key.pem -N -L 9091:127.0.0.1:9091 ubuntu@EC2_PUBLIC_IP`. Keep public access to port 9091 closed. Use http://localhost:9091/ through the tunnel. Existing passwords remain unchanged. Sign in again after the update.
+
+## Accounts, applications and course guides
+
+- Public signup at /portal/#signup accepts six fields and creates a pending applicant with a linked enquiry. An Admin or Counsellor opens Enquiries and selects Admit against the original signup. The account keeps its username, password and profile. New student access begins at the next sign-in.
+- The account menu offers Change password. The server checks the current password and invalidates earlier sessions on success. There is no email-based password recovery or email verification. Staff accounts are provisioned under Users & roles by administrators. Only Super Admin can create another Admin.
+- Complete profile saves partial details. The server counts required profile fields and a square photo, excluding optional fields. It rounds down until every required entry is present. A photo is resized in the browser and stored as a JPEG in PostgreSQL. The profile is self-reported. It does not change the student's official name, employee permissions, admission status or batch. Admin and Super Admin can inspect saved text fields under Users & roles. Use synthetic data only.
+- View syllabus opens course-specific learning outcomes, prerequisites, labs and a capstone. Download PDF and Print use the published course content. The API installs seven modules for each of the five original course names once. Edited or renamed custom courses need their own linked modules. Use Course syllabus, select the course, number each title, add detailed notes and choose Published. Draft modules stay off the public catalogue. Review published material before use as an official programme.
+- Public endpoints include GET /api/syllabus and POST /api/signup. Authenticated changes use POST /api/password, /api/profile and /api/staff. The profile request replaces the complete saved field set and photo.
+
+
 ## Run locally
 
 Use Docker with Compose v2 and BuildKit, Git, Bash and OpenSSL. Allow ample space for .NET and Node build layers. On a fresh checkout run the following once.
@@ -34,7 +71,7 @@ Keep .env private. POSTGRES_PASSWORD initializes the database. Use hex values to
 - Public site at http://localhost:8080/ with syllabus, course fees and enquiry capture.
 - Admin at http://localhost:8080/admin/ for admin@proxitech.demo or superadmin@proxitech.demo.
 - Role portal at http://localhost:8080/portal/ for student@proxitech.demo, trainer@proxitech.demo, accountant@proxitech.demo, counsellor@proxitech.demo, placement@proxitech.demo, hr@proxitech.demo and operations@proxitech.demo.
-- All demo logins use the generated DEMO_PASSWORD. Newly admitted students sign in with their registration email and the same password. Staff login on the website redirects non-admin roles to the role portal.
+- Seed accounts use the DEMO_PASSWORD from initial seeding until individually changed. Direct admissions without signup use the password configured when admitted. Self-registered accounts retain their chosen passwords. Staff login on the website redirects non-admin roles to the role portal.
 - Use separate browser profiles to demonstrate simultaneous roles. Refresh after edits by another role. Use only synthetic records.
 
 Follow [the walkthrough](docs/DEMO-CHECKLIST.md) from enquiry through admission, training, collections and placements. See [status and verification](docs/SRS-IMPLEMENTATION-STATUS.md) before presenting.
@@ -84,6 +121,7 @@ The optional local builds require Node 22.12+ or 24 and .NET 8 SDK. The followin
 
 ```bash
 node --env-file=.env tests/smoke.mjs
+node --env-file=.env tests/accounts.mjs
 HTTP_PORT=8080 python3 tests/browser.py
 HTTP_PORT=8080 python3 tests/admission.py
 ```

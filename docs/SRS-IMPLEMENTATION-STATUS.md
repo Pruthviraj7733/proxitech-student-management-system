@@ -1,5 +1,13 @@
 # SRS coverage and verification
 
+## Account and curriculum update
+
+- The updated API migrated an existing test database. Signup, duplicate and invalid credentials, restricted staff creation, administrator creation restrictions, username and email sign-in, incorrect current passwords, revocation of other sessions and rejection of the previous password were tested.
+- Chromium verified partial profile saving, photo upload, 100% completion, admission and retention of login and profile. Eight distinct department forms were checked at 390 px. The updated five course pages offer seven linked modules each, direct PDF downloads and printing. Course outlines are original teaching proposals and require institute review.
+- Personal information is self-reported. The demo still lacks identity verification, recovery, malware scanning and production-grade data protection. Full clean Docker image builds and the live EC2 upgrade were not run. Tests used locally compiled outputs loaded into the six existing containers.
+
+## Initial delivery
+
 This delivery covers selected demo workflows from SRS v1.0. A tested workflow means the listed checks passed. It does not imply every field, edge case or screen in that module was exercised.
 
 | Area | Status | Scope and gaps |
@@ -15,7 +23,7 @@ This delivery covers selected demo workflows from SRS v1.0. A tested workflow me
 | Placements | Implemented and tested | Company, linked job, interview, placement status and student visibility. No automated matching. |
 | Documents | Partially implemented | Private volume, PDF size and header checks, upload and cross-account denial tested. No antivirus or document approval process. |
 | Timetable, syllabus, materials, assessments, expenses, support, certificates | Implemented but not tested end to end | Shared record forms and lists, date and note fields, printable details. No automatic course completion or certificate signing. |
-| Staff, HR and operations | Partially implemented | Dashboard and navigation tested. Staff, trainer, leave, attendance and task registers use basic forms. Staff records do not provision logins. Only seeded trainer accounts can be assigned. |
+| Staff, HR and operations | Partially implemented | Dashboard and navigation tested. Staff, trainer, leave, attendance and task registers use basic forms. Use Users & roles to provision a staff login. The staff register alone does not create one. |
 | Reports and administration | Partially implemented | Metrics, charts, totals, audit entries, user and permission views. Settings store notes only. Admin and super admin share privileges. Student and ledger removal restricted. |
 | Schema and migration | Partially implemented | EF migration, account and typed-by-kind record tables with self references, unique indexes, numeric amounts and transaction locks. Simplified shared table in place of per-module entities. No multi-tenant isolation. |
 | Deployment | Partially implemented | Compose config validated. Six healthy services locally with host-compiled runtime images. The full multi-stage Docker build exceeded local storage. EC2, TLS and normal clean Docker build remain unverified. |

@@ -37,7 +37,7 @@ public static class Access
             "Students" => a.Role == "Student" ? a.Student == r.Id : students.Contains(r.Id),
             "Batches" => ids.Contains(r.Id),
             "Courses" => courses.Contains(r.Id),
-            "Syllabus" => courses.Contains(r.Link),
+            "Syllabus" => courses.Contains(r.Link) && r.Status == "Published",
             "Leave" => r.Email == a.Email,
             _ => r.Student != null ? (a.Role == "Student" ? a.Student == r.Student : students.Contains(r.Student)) : r.Batch != null && ids.Contains(r.Batch)
         }))).ToList();

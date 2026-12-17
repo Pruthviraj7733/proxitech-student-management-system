@@ -756,3 +756,203 @@ td small {
     overflow-wrap: anywhere;
   }
 }
+.signup {
+  min-height: 100dvh;
+  padding: 30px 16px;
+  background: linear-gradient(145deg, #eef5ff, white);
+}
+.register.card {
+  width: min(100%, 690px);
+  margin: auto;
+  gap: 20px;
+}
+.register h2 {
+  font-size: 25px;
+  margin: 0;
+}
+.fields,
+.overview,
+.personal dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.fields input,
+.fields select,
+.fields label {
+  min-width: 0;
+  max-width: 100%;
+}
+.wide {
+  grid-column: 1/-1;
+  margin-top: 10px;
+}
+.personal {
+  margin: 10px 0;
+  cursor: pointer;
+}
+.personal dl {
+  padding: 14px;
+  background: #f6f9ff;
+  overflow-wrap: anywhere;
+}
+.personal dt {
+  font-size: 12px;
+  color: #60718a;
+}
+.completion,
+.photo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.completion.card {
+  padding: 15px 20px;
+}
+.completion .avatar,
+.photo .avatar {
+  width: 54px;
+  height: 54px;
+  font-size: 20px;
+}
+.photo .avatar {
+  width: 76px;
+  height: 76px;
+}
+.photo label {
+  max-width: 100%;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin-top: 8px;
+  accent-color: #138569;
+}
+.savebar {
+  position: sticky;
+  bottom: -32px;
+  background: white;
+  padding: 12px 0 20px;
+  border-top: 1px solid var(--border);
+}
+.overlay .register {
+  margin: auto;
+  max-width: 100%;
+}
+.syllabus {
+  max-width: 990px;
+  margin-bottom: 16px;
+}
+.syllabus .actions {
+  width: max-content;
+  max-width: 100%;
+  gap: 14px;
+}
+.overview {
+  padding: 26px;
+  background: #f1f6ff;
+  border-radius: 14px;
+  margin: 28px 0;
+  gap: 40px;
+}
+.syllabus section {
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+  break-inside: avoid;
+}
+.syllabus section h3 {
+  color: var(--blue);
+}
+.syllabus p {
+  font-size: 15px;
+  max-width: 850px;
+  color: #475871;
+  margin: 10px 0 16px;
+}
+.syllabus .lab {
+  padding: 10px 16px;
+  border-left: 3px solid #1470db;
+  background: #f8faff;
+}
+@media (max-width: 650px) {
+  .fields,
+  .overview,
+  .personal dl {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .savebar {
+    bottom: -20px;
+  }
+  .register.card {
+    padding: 18px;
+  }
+  .completion.card {
+    gap: 10px;
+  }
+  .photo {
+    gap: 8px;
+  }
+  .public footer {
+    text-align: center;
+  }
+  .profile .overlay {
+    padding: 10px;
+  }
+  .signup {
+    display: block;
+  }
+  .register h2 {
+    font-size: 22px;
+  }
+}
+@media print {
+  .public nav,
+  .public .mobile,
+  .public footer,
+  .public .actions,
+  .public .btn {
+    display: none !important;
+  }
+  .public header,
+  .public > section {
+    padding: 10px 0;
+  }
+  .public .syllabus section {
+    padding: 12px 0;
+  }
+  .public .syllabus p {
+    font-size: 11pt;
+    color: #12243c;
+  }
+  .overview {
+    break-inside: avoid;
+    padding: 10px 0;
+  }
+}
+.register progress {
+  flex-shrink: 0;
+}
+.public .syllabus section p {
+  font-size: 15px;
+  max-width: 850px;
+}
+.pending {
+  padding: 20px;
+  grid-template-columns: minmax(0, 690px);
+  justify-content: center;
+}
+.pending > .card {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.pending > .card h2 {
+  margin: 0;
+}
+@media print {
+  .public .syllabus section p {
+    font-size: 10pt;
+  }
+}

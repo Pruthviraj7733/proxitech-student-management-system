@@ -1,3 +1,10 @@
+import {
+  Registration,
+  PasswordButton,
+  Profile,
+  Completion,
+  Portrait,
+} from "./Accounts";
 import React, { useState, useEffect } from "react";
 import {
   LayoutDashboard,
@@ -124,6 +131,8 @@ const owned =
   );
 const money = "Fees Installments Payments Refunds Expenses Courses".split(" ");
 const statuses = {
+  Courses: ["Active", "Draft"],
+  Syllabus: ["Published", "Draft"],
   Attendance: ["Present", "Absent", "Late", "Excused"],
   Enquiries: ["New", "Contacted", "Follow-up", "Interested", "Closed"],
   Placements: ["Eligible", "Shortlisted", "Offered", "Joined", "Rejected"],
@@ -161,6 +170,7 @@ export default function Portal({ data, refresh }) {
   ];
   const [page, setPage] = useState("Dashboard"),
     [fold, toggle] = useState(false),
+    [staffForm, setStaffForm] = useState(false),
     [profile, show] = useState(false),
     [query, search] = useState(""),
     [filter, choose] = useState(""),
@@ -407,7 +417,7 @@ export default function Portal({ data, refresh }) {
           : pay && e.nativeEvent.submitter.value === "Failed"
             ? "Demo payment failed. Balance unchanged."
             : k === "Students" && !modal.id
-              ? "Admission saved. Login created for " + modal.email
+              ? "Admission saved. Login available for " + modal.email
               : "Saved successfully",
       );
       edit(null);
@@ -487,13 +497,15 @@ export default function Portal({ data, refresh }) {
             </button>
           )}
           <button onClick={() => show(!profile)}>
-            <strong className="avatar">{person[0]}</strong>
+            <Portrait data={data} />
             {person}
             <ChevronDown />
           </button>
           {profile && (
             <div className="profile card">
               {email}
+              <Completion data={data} refresh={refresh} compact />
+              <PasswordButton />
               <button
                 onClick={async () => {
                   await api("logout", {});
@@ -531,6 +543,9 @@ export default function Portal({ data, refresh }) {
                 ? create("Students")
                 : page === kind && create(kind)}
           </div>
+          {(page === "Dashboard" || (mine && page === "Students")) && (
+            <Completion data={data} refresh={refresh} />
+          )}
           {dashboard && (
             <>
               <div className="kpis">
@@ -678,11 +693,30 @@ export default function Portal({ data, refresh }) {
           )}
           {["Users", "Permissions"].includes(page) ? (
             <div className="card">
+              {page === "Users" && (
+                <button className="btn" onClick={() => setStaffForm(true)}>
+                  Create staff login
+                </button>
+              )}
+              {staffForm && (
+                <Registration
+                  close={() => setStaffForm(false)}
+                  refresh={refresh}
+                  superAdmin={role === "SuperAdmin"}
+                />
+              )}
               {users.map((u) => (
-                <p key={u.id}>
+                <div className="py-4 border-b" key={u.id}>
                   <b>{u.role}</b> ·{" "}
-                  {page === "Users" ? u.email : u.permissions.join(", ")}
-                </p>
+                  {page === "Users" ? (
+                    <>
+                      {u.email} {u.username && " · " + u.username}
+                      <Profile value={u.profile} />
+                    </>
+                  ) : (
+                    u.permissions.join(", ")
+                  )}
+                </div>
               ))}
             </div>
           ) : (
@@ -960,7 +994,23 @@ export default function Portal({ data, refresh }) {
                   </h3>
                 )}
                 <p className="whitespace-pre-wrap">{modal.notes}</p>
-                <small>Proxitech IT Solutions · Demo record #{modal.id}</small>
+                {k === "Courses" && (
+                  <a
+                    className="btn white"
+                    target="_blank"
+                    rel="noopener"
+                    href={"/#Courses/" + modal.id}
+                  >
+                    View syllabus
+                  </a>
+                )}
+                <small>
+                  Proxitech IT Solutions ·{" "}
+                  {k === "Payments" && modal.name.includes("Demo")
+                    ? "Simulated payment · "
+                    : ""}
+                  Record #{modal.id}
+                </small>
                 <button
                   type="button"
                   className="btn"
@@ -1047,7 +1097,8 @@ export default function Portal({ data, refresh }) {
                     <small>
                       Course fee{" "}
                       {rupees(get(get(modal.batch)?.link)?.amount || 0)} · Login
-                      uses the demo password
+                      keeps the signup password. Direct admissions use the
+                      initial password.
                     </small>
                     {field(
                       "discount",
@@ -1086,7 +1137,7 @@ export default function Portal({ data, refresh }) {
                   field(
                     "notes",
                     k === "Courses"
-                      ? "Syllabus"
+                      ? "Course overview"
                       : k === "Submissions"
                         ? mine
                           ? "Your answer"
