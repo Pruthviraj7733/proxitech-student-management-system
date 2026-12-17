@@ -13,6 +13,14 @@ builder.Services.AddAuthentication("Session").AddCookie("Session", o =>
 {
     o.Cookie.SameSite = SameSiteMode.Strict;
     o.ExpireTimeSpan = TimeSpan.FromHours(4);
+    o.Events.OnValidatePrincipal = async c =>
+    {
+        var db = c.HttpContext.RequestServices.GetRequiredService<Db>();
+        if (!int.TryParse(c.Principal?.Identity?.Name, out var id) ||
+           !int.TryParse(c.Principal?.FindFirst("revision")?.Value, out var rev) ||
+           !await db.Accounts.AnyAsync(u => u.Id == id && u.Revision == rev))
+            c.RejectPrincipal();
+    };
     o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorization();
@@ -28,6 +36,7 @@ using (var scope = app.Services.CreateScope())
         if (password.Length < 12)
             throw new Exception("Set a demo password of at least 12 characters");
         await db.Seed(password);
+        Curriculum.Install(db);
         app.UseSwagger(o => o.RouteTemplate = "api/swagger/{documentName}/swagger.json");
         app.UseSwaggerUI(o => { o.RoutePrefix = "api/swagger"; o.SwaggerEndpoint("/api/swagger/v1/swagger.json", "Proxitech"); });
     }
@@ -59,17 +68,24 @@ app.MapPost("/api/enquire", (Row r, Db db) =>
     db.AddRow("Enquiries", r.Name, status: "New", notes: r.Notes, email: r.Email.ToLowerInvariant());
     return Ok();
 });
+
+app.MapGet("/api/syllabus", (Db db) => db.Records.Where(r => r.Kind == "Syllabus" && r.Status == "Published").OrderBy(r => r.Id).Select(r => new { r.Id, r.Name, r.Notes, r.Link }));
+app.MapPost("/api/signup", (Registration input, Db db) => demo ? Accounts.Register(input, db, false) : NotFound());
 app.MapPost("/api/login", async (Login input, Db db, HttpContext ctx) =>
 {
-    var a = db.Accounts.SingleOrDefault(x => x.Email == (input.Email ?? "").Trim().ToLower());
+    var login = (input.Email ?? "").Trim().ToLowerInvariant();
+    var a = db.Accounts.SingleOrDefault(x => x.Email == login || x.Username == login);
     if (!demo || a == null || new PasswordHasher<Account>().VerifyHashedPassword(a, a.Hash, input.Password ?? "") == PasswordVerificationResult.Failed)
         return Unauthorized();
-    await ctx.SignInAsync("Session", new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, a.Id.ToString())], "Session")));
+    await ctx.SignInAsync("Session", new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, a.Id.ToString()), new Claim("revision", a.Revision.ToString())], "Session")));
     return Ok(a.Role);
 });
 app.MapPost("/api/logout", async (HttpContext c) => { await c.SignOutAsync("Session"); return Ok(); });
 var api = app.MapGroup("/api").RequireAuthorization();
 Account User(HttpContext c, Db db) => db.Accounts.Find(int.Parse(c.User.Identity!.Name!))!;
+api.MapPost("/profile", (ProfileInput input, HttpContext ctx, Db db) => Profiles.Save(User(ctx, db), input, db));
+api.MapPost("/password", (Credentials input, HttpContext ctx, Db db) => Accounts.Change(User(ctx, db), input, db));
+api.MapPost("/staff", (Registration input, HttpContext ctx, Db db) => User(ctx, db).Role is "SuperAdmin" or "Admin" ? Accounts.Register(input, db, true, User(ctx, db).Role == "SuperAdmin") : StatusCode(403));
 api.MapGet("/data", (Db db, HttpContext ctx) =>
 {
     var a = User(ctx, db);
@@ -77,11 +93,17 @@ api.MapGet("/data", (Db db, HttpContext ctx) =>
     {
         a.Email,
         a.Role,
+        a.Username,
+        a.Profile,
+        a.Photo,
+        percent = Profiles.Percent(a),
+        fields = Profiles.Form(Profiles.Kind(a)),
+        application = a.Role == "Applicant" ? db.Records.Where(r => r.Id == a.Application).Select(r => new { r.Name, r.Date, r.Status }).SingleOrDefault() : null,
         a.Student,
         menu = Access.Menu(a),
         write = Access.Write(a),
         rows = Access.Visible(a, db.Records.OrderByDescending(r => r.Id).ToList()),
-        users = a.Role is "Admin" or "SuperAdmin" ? db.Accounts.ToList().Select(u => new { u.Id, u.Email, u.Role, permissions = Access.Write(u) }) : null
+        users = a.Role is "Admin" or "SuperAdmin" ? db.Accounts.Select(u => new Account { Id = u.Id, Email = u.Email, Role = u.Role, Profile = u.Profile, Username = u.Username }).ToList().Select(u => new { u.Id, u.Email, u.Profile, u.Username, u.Role, permissions = Access.Write(u) }) : null
     });
 });
 api.MapPost("/save", (Row r, Db db, HttpContext ctx) =>
@@ -161,7 +183,17 @@ api.MapPost("/save", (Row r, Db db, HttpContext ctx) =>
             r.Status = "Active";
             db.Records.Add(r);
             db.SaveChanges();
-            db.Accounts.Add(Account.Create(r.Email, "Student", password, r.Id));
+            var applicant = lead == null ? null : db.Accounts.SingleOrDefault(u => u.Application == lead.Id);
+            if (applicant == null)
+                db.Accounts.Add(Account.Create(r.Email, "Student", password, r.Id));
+            else
+            {
+                if (applicant.Email != r.Email || applicant.Role != "Applicant")
+                    return BadRequest("Use the original signup email.");
+                applicant.Student = r.Id;
+                applicant.Role = "Student";
+                applicant.Revision++;
+            }
             db.AddRow("Admissions", course.Name, r.Id, batch: r.Batch);
             var fee = db.AddRow("Fees", course.Name, r.Id, amount: course.Amount);
             fee.Discount = discount;
@@ -213,6 +245,8 @@ api.MapPost("/save", (Row r, Db db, HttpContext ctx) =>
     }
     if (old != null)
     {
+        if (r.Kind == "Enquiries" && db.Accounts.Any(u => u.Application == old.Id) && (old.Email != r.Email || r.Status == "Converted"))
+            return BadRequest("Keep the signup email and use Admit to convert this application.");
         if (r.Kind == "Enquiries" && old.Status == "Converted")
             return BadRequest("Already admitted.");
         db.Entry(old).CurrentValues.SetValues(new

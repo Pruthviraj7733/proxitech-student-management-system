@@ -11,7 +11,7 @@ with sync_playwright() as p:
  def click(s):t.get_by_text(s,exact=True).first.click()
  def login(u):
   t.goto(url+'/portal/')
-  t.fill('input[type=email]',u)
+  t.fill('input[name=email]',u)
   t.fill('input[type=password]',pwd)
   t.locator('form button').click()
   t.locator('.kpis').wait_for()
